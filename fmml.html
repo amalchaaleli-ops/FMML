@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FMML - Exploration Interactive</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 40vh;
+            max-height: 450px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 50vh;
+                max-height: 500px;
+            }
+        }
+        .nav-active {
+            background-color: #e2e8f0;
+            border-left: 4px solid #2563eb;
+            color: #1e40af;
+            font-weight: 600;
+        }
+        input[type=range] {
+            accent-color: #2563eb;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans flex h-screen overflow-hidden">
+
+    <!-- Chosen Palette: Slate (neutrals) and Blue/Indigo (accents) for a clean, academic, and focused UI. -->
+    <!-- Application Structure Plan: A dashboard layout with sidebar navigation. This allows users to focus on one complex mathematical concept at a time (Linear Models, Optimization, SVD) without being overwhelmed, mapping directly to the core themes of the FMML course and TDs. -->
+    <!-- Visualization & Content Choices: 
+         - Linear Models: Scatter plot with a movable outlier to dynamically compare MSE vs MAE robustness (Chart.js). Justification: actively demonstrates the theoretical influence function.
+         - Optimization: Line chart showing Gradient Descent loss over iterations with selectable learning rates. Justification: visually explains convergence vs divergence.
+         - SVD: Bar chart of singular values with a slider to calculate cumulative energy. Justification: makes the abstract Eckart-Young theorem and energy retention concrete.
+         All avoid SVG/Mermaid. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <aside class="w-64 bg-white border-r border-slate-200 flex flex-col hidden md:flex z-10 transition-transform duration-300 absolute md:relative h-full" id="sidebar">
+        <div class="p-6 border-b border-slate-200 flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-slate-900 tracking-tight">FMML <span class="text-blue-600">Interactif</span></h1>
+            <button id="closeSidebarBtn" class="md:hidden text-2xl font-bold p-2">&#215;</button>
+        </div>
+        <nav class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1">
+                <li><button data-target="section-intro" class="nav-btn w-full text-left px-6 py-3 text-slate-600 hover:bg-slate-100 transition-colors nav-active">&#127968; Accueil & Concepts</button></li>
+                <li><button data-target="section-loss" class="nav-btn w-full text-left px-6 py-3 text-slate-600 hover:bg-slate-100 transition-colors">&#128200; Robustesse (MSE/MAE)</button></li>
+                <li><button data-target="section-gd" class="nav-btn w-full text-left px-6 py-3 text-slate-600 hover:bg-slate-100 transition-colors">&#9881;&#65039; Descente de Gradient</button></li>
+                <li><button data-target="section-svd" class="nav-btn w-full text-left px-6 py-3 text-slate-600 hover:bg-slate-100 transition-colors">&#128202; SVD & Énergie</button></li>
+            </ul>
+        </nav>
+        <div class="p-6 border-t border-slate-200 text-xs text-slate-400">
+            FST - LMA2 / Synthèse interactive
+        </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="bg-white border-b border-slate-200 p-4 flex items-center md:hidden">
+            <button id="openSidebarBtn" class="text-2xl mr-4">&#9776;</button>
+            <h1 class="text-xl font-bold text-slate-900">FMML <span class="text-blue-600">Interactif</span></h1>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-6 md:p-10 bg-slate-50 relative" id="main-content">
+            
+            <section id="section-intro" class="content-section block max-w-5xl mx-auto animation-fade">
+                <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
+                    <h2 class="text-3xl font-extrabold text-slate-900 mb-4">Fondements Mathématiques pour le ML</h2>
+                    <p class="text-lg text-slate-600 mb-8 leading-relaxed">
+                        Cette application interactive est conçue pour synthétiser les concepts clés du cours LMA2. L'objectif est de transformer les formules mathématiques abstraites (fonctions de perte, Hessienne, décomposition matricielle) en visualisations dynamiques pour une compréhension intuitive. Explorez les modules via le menu latéral.
+                    </p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-slate-50 p-6 rounded-xl border border-slate-100">
+                            <div class="text-4xl mb-3">&#128200;</div>
+                            <h3 class="font-bold text-lg mb-2">Modèles Linéaires</h3>
+                            <p class="text-sm text-slate-500">Comprendre l'impact des outliers et la robustesse des fonctions de perte (MSE vs MAE) via l'analyse de leur fonction d'influence.</p>
+                        </div>
+                        <div class="bg-slate-50 p-6 rounded-xl border border-slate-100">
+                            <div class="text-4xl mb-3">&#9881;&#65039;</div>
+                            <h3 class="font-bold text-lg mb-2">Optimisation</h3>
+                            <p class="text-sm text-slate-500">Visualiser la descente de gradient, l'importance du pas d'apprentissage (learning rate) et le rôle de la Hessienne dans la convergence.</p>
+                        </div>
+                        <div class="bg-slate-50 p-6 rounded-xl border border-slate-100">
+                            <div class="text-4xl mb-3">&#128202;</div>
+                            <h3 class="font-bold text-lg mb-2">SVD (Le Couteau Suisse)</h3>
+                            <p class="text-sm text-slate-500">Explorer la Décomposition en Valeurs Singulières, le calcul de l'énergie totale et la compression via l'approximation de rang faible.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="section-loss" class="content-section hidden max-w-5xl mx-auto animation-fade">
+                <div class="mb-8">
+                    <h2 class="text-3xl font-extrabold text-slate-900 mb-3">Robustesse : MSE vs MAE</h2>
+                    <p class="text-slate-600 text-lg">Ce module illustre la sensibilité des fonctions de perte face aux valeurs aberrantes (outliers). Interagissez avec le point aberrant pour voir comment la MSE (quadratique) explose par rapport à la MAE (linéaire), démontrant le concept de fonction d'influence bornée.</p>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-col md:flex-row gap-8">
+                        <div class="w-full md:w-2/3">
+                            <div class="chart-container">
+                                <canvas id="lossChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="w-full md:w-1/3 flex flex-col justify-center bg-slate-50 p-6 rounded-xl">
+                            <h3 class="font-bold text-slate-800 mb-4">Contrôle de l'Outlier</h3>
+                            <label for="outlierSlider" class="block text-sm font-medium text-slate-600 mb-2">Position de l'observation n°4 (Outlier)</label>
+                            <input type="range" id="outlierSlider" min="0" max="20" value="4" step="0.5" class="w-full mb-6">
+                            
+                            <div class="space-y-4">
+                                <div class="p-4 bg-white rounded-lg shadow-sm border-l-4 border-red-500">
+                                    <p class="text-xs text-slate-400 uppercase font-bold tracking-wider">Erreur Quadratique (MSE)</p>
+                                    <p class="text-2xl font-black text-slate-800" id="mseValue">0.00</p>
+                                    <p class="text-xs text-slate-500 mt-1">Pénalise fortement les grands écarts.</p>
+                                </div>
+                                <div class="p-4 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
+                                    <p class="text-xs text-slate-400 uppercase font-bold tracking-wider">Erreur Absolue (MAE)</p>
+                                    <p class="text-2xl font-black text-slate-800" id="maeValue">0.00</p>
+                                    <p class="text-xs text-slate-500 mt-1">Robuste grâce à son influence bornée.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="section-gd" class="content-section hidden max-w-5xl mx-auto animation-fade">
+                <div class="mb-8">
+                    <h2 class="text-3xl font-extrabold text-slate-900 mb-3">Descente de Gradient & Convergence</h2>
+                    <p class="text-slate-600 text-lg">La descente de gradient est l'algorithme d'optimisation central du ML. Ce module interactif montre l'effet du pas d'apprentissage (&alpha;) sur la minimisation de la fonction de coût, illustrant les concepts d'oscillation, de convergence lente et de divergence.</p>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-wrap gap-4 mb-6 justify-center">
+                        <button id="btn-gd-slow" class="px-5 py-2.5 rounded-lg font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors border border-slate-300">&alpha; trop petit</button>
+                        <button id="btn-gd-optimal" class="px-5 py-2.5 rounded-lg font-medium bg-green-600 text-white hover:bg-green-700 transition-colors shadow-sm">&alpha; optimal</button>
+                        <button id="btn-gd-diverge" class="px-5 py-2.5 rounded-lg font-medium bg-red-100 text-red-700 hover:bg-red-200 transition-colors border border-red-300">&alpha; trop grand</button>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="gdChart"></canvas>
+                    </div>
+                    
+                    <div class="mt-6 p-4 bg-blue-50 text-blue-800 rounded-lg text-sm" id="gdExplanation">
+                        Sélectionnez un pas d'apprentissage pour observer l'évolution de la fonction de coût au fil des itérations.
+                    </div>
+                </div>
+            </section>
+
+            <section id="section-svd" class="content-section hidden max-w-5xl mx-auto animation-fade">
+                <div class="mb-8">
+                    <h2 class="text-3xl font-extrabold text-slate-900 mb-3">SVD & Interprétation Énergétique</h2>
+                    <p class="text-slate-600 text-lg">La Décomposition en Valeurs Singulières (SVD) est le "couteau suisse" du ML. L'énergie totale du signal matriciel est égale à la somme des carrés des valeurs singulières. Utilisez le curseur pour tronquer la matrice et observer le pourcentage d'énergie conservée.</p>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-col md:flex-row gap-8">
+                        <div class="w-full md:w-2/3">
+                            <div class="chart-container">
+                                <canvas id="svdChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="w-full md:w-1/3 flex flex-col bg-slate-50 p-6 rounded-xl">
+                            <h3 class="font-bold text-slate-800 mb-4">Approximation de Rang k</h3>
+                            <label for="kSlider" class="block text-sm font-medium text-slate-600 mb-2">Composantes conservées (k) : <span id="kDisplay" class="font-bold text-blue-600">5</span></label>
+                            <input type="range" id="kSlider" min="1" max="5" value="5" step="1" class="w-full mb-8">
+                            
+                            <div class="bg-white p-5 rounded-lg shadow-sm border border-slate-200 mb-4 text-center">
+                                <p class="text-sm text-slate-500 mb-1">Énergie Capturée (&rho;<sub>k</sub>)</p>
+                                <p class="text-4xl font-black text-blue-600" id="energyRatio">100%</p>
+                            </div>
+                            
+                            <div class="text-sm text-slate-600 space-y-2">
+                                <p><strong>Théorème :</strong> E<sub>tot</sub> = &Sigma; &sigma;<sub>i</sub>&sup2;</p>
+                                <p><strong>Calcul :</strong> <span id="energyCalcDetail" class="font-mono text-xs bg-slate-100 p-1 rounded">...</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const navBtns = document.querySelectorAll('.nav-btn');
+            const sections = document.querySelectorAll('.content-section');
+            const sidebar = document.getElementById('sidebar');
+            const openSidebarBtn = document.getElementById('openSidebarBtn');
+            const closeSidebarBtn = document.getElementById('closeSidebarBtn');
+
+            function switchSection(targetId) {
+                sections.forEach(sec => sec.classList.add('hidden'));
+                navBtns.forEach(btn => btn.classList.remove('nav-active'));
+                
+                document.getElementById(targetId).classList.remove('hidden');
+                document.querySelector(`[data-target="${targetId}"]`).classList.add('nav-active');
+
+                if (window.innerWidth < 768) {
+                    sidebar.classList.add('hidden');
+                }
+            }
+
+            navBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    switchSection(btn.getAttribute('data-target'));
+                });
+            });
+
+            openSidebarBtn.addEventListener('click', () => sidebar.classList.remove('hidden'));
+            closeSidebarBtn.addEventListener('click', () => sidebar.classList.add('hidden'));
+
+            let lossChartInstance = null;
+            const basePointsX = [1, 2, 3];
+            const basePointsY = [1.5, 2.5, 3.5];
+            
+            function calculateRegressionLine(x, y) {
+                const n = x.length;
+                let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+                for (let i = 0; i < n; i++) {
+                    sumX += x[i];
+                    sumY += y[i];
+                    sumXY += x[i] * y[i];
+                    sumXX += x[i] * x[i];
+                }
+                const slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
+                const intercept = (sumY - slope * sumX) / n;
+                return { slope, intercept };
+            }
+
+            function updateLossChart(outlierYValue) {
+                const xData = [...basePointsX, 5];
+                const yData = [...basePointsY, parseFloat(outlierYValue)];
+                
+                const { slope, intercept } = calculateRegressionLine(xData, yData);
+                
+                const lineData = xData.map(x => slope * x + intercept);
+                
+                let mse = 0;
+                let mae = 0;
+                for(let i=0; i<xData.length; i++){
+                    const diff = yData[i] - lineData[i];
+                    mse += diff * diff;
+                    mae += Math.abs(diff);
+                }
+                mse = mse / xData.length;
+                mae = mae / xData.length;
+
+                document.getElementById('mseValue').textContent = mse.toFixed(2);
+                document.getElementById('maeValue').textContent = mae.toFixed(2);
+
+                if(lossChartInstance) {
+                    lossChartInstance.data.datasets[0].data = yData.map((y, i) => ({x: xData[i], y: y}));
+                    lossChartInstance.data.datasets[1].data = lineData.map((y, i) => ({x: xData[i], y: y}));
+                    lossChartInstance.update();
+                    return;
+                }
+
+                const ctx = document.getElementById('lossChart').getContext('2d');
+                lossChartInstance = new Chart(ctx, {
+                    type: 'scatter',
+                    data: {
+                        datasets: [{
+                            label: 'Observations',
+                            data: yData.map((y, i) => ({x: xData[i], y: y})),
+                            backgroundColor: '#ef4444',
+                            pointRadius: 6,
+                            pointHoverRadius: 8
+                        },
+                        {
+                            type: 'line',
+                            label: 'Régression Linéaire',
+                            data: lineData.map((y, i) => ({x: xData[i], y: y})),
+                            borderColor: '#3b82f6',
+                            borderWidth: 2,
+                            fill: false,
+                            pointRadius: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: { min: 0, max: 6, title: {display: true, text: 'Feature X'} },
+                            y: { min: 0, max: 20, title: {display: true, text: 'Target Y'} }
+                        },
+                        plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) { return `X: ${ctx.parsed.x}, Y: ${ctx.parsed.y.toFixed(2)}`; }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const outlierSlider = document.getElementById('outlierSlider');
+            outlierSlider.addEventListener('input', (e) => updateLossChart(e.target.value));
+            updateLossChart(4);
+
+            let gdChartInstance = null;
+            const iterations = Array.from({length: 20}, (_, i) => i + 1);
+            
+            const gdData = {
+                optimal: [100, 45, 20, 9, 4, 1.8, 0.8, 0.4, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001, 0, 0, 0, 0],
+                slow: [100, 90, 81, 73, 66, 59, 53, 48, 43, 39, 35, 32, 28, 26, 23, 21, 19, 17, 15, 14],
+                diverge: [100, 110, 130, 160, 210, 280, 390, 550, 780, 1100, 1600, 2300, 3400, 5000, 7500, 11000, 16000, 24000, 36000, 50000]
+            };
+
+            function drawGdChart(type) {
+                const dataArray = gdData[type];
+                let color, label;
+                if(type === 'optimal') { color = '#16a34a'; label = 'Optimal'; }
+                else if(type === 'slow') { color = '#475569'; label = 'Très Lent'; }
+                else { color = '#dc2626'; label = 'Divergent'; }
+
+                if(gdChartInstance) {
+                    gdChartInstance.data.datasets[0].data = dataArray;
+                    gdChartInstance.data.datasets[0].borderColor = color;
+                    gdChartInstance.data.datasets[0].backgroundColor = color + '40';
+                    gdChartInstance.data.datasets[0].label = `Loss (\u03B1 ${label})`;
+                    
+                    if(type === 'diverge') {
+                        gdChartInstance.options.scales.y.type = 'logarithmic';
+                    } else {
+                        gdChartInstance.options.scales.y.type = 'linear';
+                    }
+                    
+                    gdChartInstance.update();
+                    return;
+                }
+
+                const ctx = document.getElementById('gdChart').getContext('2d');
+                gdChartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: iterations,
+                        datasets: [{
+                            label: `Loss (\u03B1 ${label})`,
+                            data: dataArray,
+                            borderColor: color,
+                            backgroundColor: color + '40',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.2,
+                            pointRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: { title: {display: true, text: 'Itérations (k)'} },
+                            y: { title: {display: true, text: 'Valeur de la Fonction de Coût J(\u03B8)'} }
+                        }
+                    }
+                });
+            }
+
+            document.getElementById('btn-gd-optimal').addEventListener('click', () => {
+                drawGdChart('optimal');
+                document.getElementById('gdExplanation').innerHTML = "<strong>\u03B1 optimal :</strong> La descente de gradient converge rapidement et de manière stable vers le minimum global. C'est l'objectif visé lors du réglage des hyperparamètres.";
+                document.getElementById('gdExplanation').className = "mt-6 p-4 bg-green-50 text-green-800 rounded-lg text-sm border border-green-200";
+            });
+            document.getElementById('btn-gd-slow').addEventListener('click', () => {
+                drawGdChart('slow');
+                document.getElementById('gdExplanation').innerHTML = "<strong>\u03B1 trop petit :</strong> L'algorithme est stable mais nécessite un nombre excessif d'itérations pour atteindre le minimum, gaspillant des ressources de calcul.";
+                document.getElementById('gdExplanation').className = "mt-6 p-4 bg-slate-100 text-slate-800 rounded-lg text-sm border border-slate-300";
+            });
+            document.getElementById('btn-gd-diverge').addEventListener('click', () => {
+                drawGdChart('diverge');
+                document.getElementById('gdExplanation').innerHTML = "<strong>\u03B1 trop grand :</strong> L'algorithme diverge. Les sauts sont trop vastes, dépassant le minimum à chaque itération et faisant exploser la valeur de la perte.";
+                document.getElementById('gdExplanation').className = "mt-6 p-4 bg-red-50 text-red-800 rounded-lg text-sm border border-red-200";
+            });
+
+            drawGdChart('optimal');
+
+            let svdChartInstance = null;
+            const sigmaValues = [12, 5, 2, 0.5, 0.1];
+            const sigmaSquares = sigmaValues.map(v => v * v);
+            const totalEnergy = sigmaSquares.reduce((a, b) => a + b, 0);
+
+            function updateSvdChart(k) {
+                const bgColors = sigmaValues.map((_, i) => i < k ? '#2563eb' : '#cbd5e1');
+                
+                let currentEnergy = 0;
+                for(let i=0; i<k; i++) currentEnergy += sigmaSquares[i];
+                const ratio = (currentEnergy / totalEnergy) * 100;
+                
+                document.getElementById('kDisplay').textContent = k;
+                document.getElementById('energyRatio').textContent = ratio.toFixed(2) + '%';
+                document.getElementById('energyCalcDetail').textContent = `(${currentEnergy.toFixed(2)} / ${totalEnergy.toFixed(2)})`;
+
+                if(svdChartInstance) {
+                    svdChartInstance.data.datasets[0].backgroundColor = bgColors;
+                    svdChartInstance.update();
+                    return;
+                }
+
+                const ctx = document.getElementById('svdChart').getContext('2d');
+                svdChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['\u03C3\u2081', '\u03C3\u2082', '\u03C3\u2083', '\u03C3\u2084', '\u03C3\u2085'],
+                        datasets: [{
+                            label: 'Valeurs Singulières (\u03C3)',
+                            data: sigmaValues,
+                            backgroundColor: bgColors,
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { title: {display: true, text: 'Ampleur de \u03C3'} }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    afterLabel: function(ctx) {
+                                        const sq = sigmaSquares[ctx.dataIndex];
+                                        return `Énergie (\u03C3\u00B2) : ${sq.toFixed(2)}`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const kSlider = document.getElementById('kSlider');
+            kSlider.addEventListener('input', (e) => updateSvdChart(e.target.value));
+            updateSvdChart(5);
+        });
+    </script>
+</body>
+</html>
